@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8">
+  <title>Träningsplanering</title>
+  <style>
+    body { 
+      font-family: 'Segoe UI', Arial, sans-serif; 
+      margin: 0; 
+      background: #f4f6f8; 
+      color: #333;
+    }
+    header {
+      background: #007bff; 
+      color: white; 
+      padding: 1rem; 
+      text-align: center; 
+      font-size: 1.5rem;
+    }
+    main { padding: 2rem; max-width: 900px; margin: auto; }
+    .card {
+      background: white;
+      border-radius: 12px; 
+      box-shadow: 0 4px 8px rgba(0,0,0,0.1); 
+      padding: 1.5rem; 
+      margin: 1rem 0;
+    }
+    button {
+      margin-top: 0.5rem;
+      padding: 0.5rem 1.2rem;
+      border: none;
+      background: #007bff;
+      color: #fff;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 1rem;
+    }
+    button:hover { background: #0056b3; }
+    .btn-back {
+      margin-bottom: 1rem;
+    }
+    select, input {
+      padding: 0.5rem; 
+      font-size: 1rem; 
+      border-radius: 6px; 
+      border: 1px solid #ccc;
+      margin-top: 0.5rem;
+    }
+    ul { list-style-type: none; padding: 0; }
+    li { 
+      margin: 0.5rem 0; 
+      padding: 0.5rem 1rem;
+      border: 1px solid #eee;
+      border-radius: 6px;
+      background: #fafafa;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    li:hover { background: #e9f3ff; }
+    .calendar {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+      margin-top: 1rem;
+    }
+    .day {
+      border: 1px solid #ddd;
+      padding: 8px;
+      min-height: 70px;
+      border-radius: 6px;
+      background: #fff;
+      position: relative;
+      font-size: 0.9rem;
+    }
+    .day strong { display: block; margin-bottom: 4px; }
+    .event {
+      font-size: 0.75rem;
+      background: #e0f0ff;
+      margin-top: 3px;
+      padding: 2px 4px;
+      border-radius: 4px;
+    }
+    .hidden { display: none; }
+    h2, h3 { margin-top: 0; }
+
+    /* === ÅRSHJUL === */
+    .year-wheel {
+      position: relative;
+      width: 300px;
+      height: 300px;
+      border-radius: 50%;
+      margin: 2rem auto;
+      overflow: hidden;
+      box-shadow: 0 0 10px rgba(0,0,0,0.1);
+    }
+    .slice {
+      position: absolute;
+      width: 50%;
+      height: 50%;
+      transform-origin: 100% 100%;
+      clip-path: polygon(0% 0%, 100% 0%, 100% 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-size: 0.8rem;
+      text-align: center;
+      cursor: pointer;
+      padding: 6px;
+      box-sizing: border-box;
+    }
+    .slice:hover { opacity: 0.85; }
+    .info-box {
+      text-align: center;
+      margin-top: 1rem;
+      padding: 1rem;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      background: #f9f9f9;
+    }
+    .muted { color: #666; font-style: italic; }
+  </style>
+</head>
+<body>
+
+  <header>⚽ Träningsplanering</header>
+  <main>
+    <h1>Välj förening</h1>
+
+    <!-- Sektion: Föreningsval -->
+    <div id="choose-club" class="card">
+      <label for="clubSelect"><b>Mina föreningar:</b></label><br>
+      <select id="clubSelect">
+        <option value="">-- Välj förening --</option>
+        <option value="fotbollsklubben">Fotbollsklubben</option>
+        <option value="friidrottsklubben">Friidrottsklubben</option>
+      </select><br>
+      <button onclick="selectClub()">Välj förening</button>
+    </div>
+
+    <!-- Sektion: Registrera ny förening -->
+    <div class="card">
+      <h3>➕ Registrera ny förening</h3>
+      <input type="text" id="newClubName" placeholder="Namn på förening">
+      <button onclick="addClub()">Lägg till</button>
+    </div>
+
+    <!-- Sektion: Träningsgrupper -->
+    <div id="groups" class="card hidden">
+      <h2 id="clubTitle"></h2>
+      <p>Välj en träningsgrupp:</p>
+      <ul id="groupList"></ul>
+    </div>
+
+    <!-- Sektion: Gruppens innehåll -->
+    <div id="groupPage" class="hidden">
+      <div class="card">
+        <button onclick="goBack()" class="btn-back">⬅ Tillbaka</button>
+        <h2 id="groupTitle"></h2>
+      </div>
+      
+      <div class="card">
+        <h3>📅 Årshjul</h3>
+        <div class="year-wheel" id="yearWheel"></div>
+        <div class="info-box" id="yearInfo">Klicka på en del av hjulet för mer info</div>
+      </div>
+
+      <div class="card">
+        <h3>🗓️ Kalender (exempel månad)</h3>
+        <div class="calendar" id="calendar"></div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // --- Mock-data: grupper per förening ---
+    const clubGroups = {
+      "fotbollsklubben": ["Pojkar 10", "Flickor 12", "Seniorlag"],
+      "friidrottsklubben": ["Ungdomsgruppen", "Sprintgruppen", "Kastgruppen"]
+    };
+
+    // --- Mock-data: kalenderhändelser ---
+    const events = [
+      { day: 2, type: "Träning", text: "Bollkontroll" },
+      { day: 5, type: "Match", text: "Mot IFK" },
+      { day: 10, type: "Cup", text: "Sommarcupen" },
+      { day: 14, type: "Träning", text: "Fys & löpning" },
+      { day: 18, type: "Tävling", text: "Friidrottstävling" },
+      { day: 22, type: "Match", text: "Mot AIK" }
+    ];
+
+    // --- Mock-data: årshjul ---
+    const yearPlan = [
+      { name: "Grundträning", months: "Jan–Mars", color: "#4caf50", info: "Bygga upp fysik och kondition" },
+      { name: "Matchförberedelser", months: "April–Juni", color: "#2196f3", info: "Spelövningar och taktik" },
+      { name: "Sommaruppehåll", months: "Juli", color: "#ff9800", info: "Vila och återhämtning" },
+      { name: "Tävlingsperiod", months: "Aug–Okt", color: "#f44336", info: "Matcher och tävlingar i fokus" },
+      { name: "Uppbyggnad", months: "Nov–Dec", color: "#9c27b0", info: "Styrka och vinterträning" }
+    ];
+
+    // --- Funktioner ---
+    function selectClub() {
+      try {
+        const club = document.getElementById("clubSelect").value;
+        console.log("selectClub()", club);
+        if (!club) {
+          alert("Välj en förening först!");
+          return;
+        }
+
+        const groups = clubGroups[club];
+        const groupList = document.getElementById("groupList");
+        groupList.innerHTML = "";
+
+        if (!groups || groups.length === 0) {
+          // Visa ett informativt meddelande istället för att krascha
+          const li = document.createElement("li");
+          li.textContent = "Inga grupper registrerade för denna förening än.";
+          li.className = "muted";
+          groupList.appendChild(li);
+        } else {
+          groups.forEach(g => {
+            const li = document.createElement("li");
+            li.textContent = g;
+            li.onclick = () => enterGroup(club, g);
+            groupList.appendChild(li);
+          });
+        }
+
+        document.getElementById("clubTitle").textContent = "Förening: " + club;
+        document.getElementById("groups").classList.remove("hidden");
+      } catch (err) {
+        console.error("Fel i selectClub:", err);
+        alert("Ett fel uppstod. Kolla webbkonsolen (F12) för detaljer.");
+      }
+    }
+
+    function enterGroup(club, group) {
+      console.log("enterGroup()", club, group);
+      document.getElementById("groups").classList.add("hidden");
+      document.getElementById("groupPage").classList.remove("hidden");
+      document.getElementById("groupTitle").textContent = `Förening: ${club} → Grupp: ${group}`;
+
+      renderCalendar();
+      renderYearWheel();
+      // default info text
+      document.getElementById("yearInfo").textContent = "Klicka på en del av hjulet för mer info";
+    }
+
+    function addClub() {
+      const newClub = document.getElementById("newClubName").value.trim();
+      if (!newClub) {
+        alert("Skriv in ett namn!");
+        return;
+      }
+      const select = document.getElementById("clubSelect");
+      const value = newClub.toLowerCase().replace(/\s+/g, "-");
+      // Om värdet redan finns, markera det istället för att skapa en dubblett
+      if (!Array.from(select.options).some(o => o.value === value)) {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = newClub;
+        select.appendChild(option);
+        clubGroups[value] = []; 
+      }
+      document.getElementById("newClubName").value = "";
+      // Automatiskt välj och visa den nya föreningen
+      select.value = value;
+      alert(`Ny förening "${newClub}" registrerad!`);
+      selectClub();
+    }
+
+    function renderCalendar() {
+      const calendar = document.getElementById("calendar");
+      calendar.innerHTML = "";
+      for (let i = 1; i <= 30; i++) {
+        const day = document.createElement("div");
+        day.className = "day";
+        day.innerHTML = `<strong>${i}</strong>`;
+
+        // Lägg till events
+        events.filter(e => e.day === i).forEach(e => {
+          const ev = document.createElement("div");
+          ev.className = "event";
+          ev.textContent = `${e.type}: ${e.text}`;
+          day.appendChild(ev);
+        });
+
+        calendar.appendChild(day);
+      }
+    }
+
+    function renderYearWheel() {
+      const wheel = document.getElementById("yearWheel");
+      wheel.innerHTML = "";
+      if (!yearPlan || yearPlan.length === 0) {
+        wheel.innerHTML = "<div class='muted' style='padding:1rem;text-align:center;'>Inget årshjul definierat.</div>";
+        return;
+      }
+      const angle = 360 / yearPlan.length;
+      yearPlan.forEach((p, i) => {
+        const slice = document.createElement("div");
+        slice.className = "slice";
+        slice.style.background = p.color;
+        // rotate each slice and skew to create "tårtbit"
+        slice.style.transform = `rotate(${i * angle}deg) skewY(${90 - angle}deg)`;
+        slice.textContent = p.name;
+        slice.onclick = () => {
+          document.getElementById("yearInfo").textContent = `${p.months}: ${p.name} – ${p.info}`;
+        };
+        wheel.appendChild(slice);
+      });
+    }
+
+    function goBack() {
+      document.getElementById("groupPage").classList.add("hidden");
+      document.getElementById("groups").classList.remove("hidden");
+    }
+
+    // --- (valfritt) export för enkel debug i konsol ---
+    window.__debug = { clubGroups, events, yearPlan };
+  </script>
+
+</body>
+</html>
